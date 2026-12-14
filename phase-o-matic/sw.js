@@ -1,4 +1,6 @@
-const CACHE_NAME = "phase-o-matic-v1";
+const CACHE_NAME = "phase-o-matic-v2";
+// Other apps on this site share the same caches; only delete ones with this prefix.
+const CACHE_PREFIX = "phase-o-matic-";
 const APP_SHELL = [
 	"./",
 	"./index.html",
@@ -27,7 +29,7 @@ self.addEventListener("activate", (event) => {
 		caches.keys()
 			.then((cacheNames) => Promise.all(
 				cacheNames
-					.filter((cacheName) => cacheName !== CACHE_NAME)
+					.filter((cacheName) => cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME)
 					.map((cacheName) => caches.delete(cacheName))
 			))
 			.then(() => self.clients.claim())
