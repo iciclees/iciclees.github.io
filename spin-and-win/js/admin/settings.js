@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Settings: PIN, defaults, backup/restore, storage status, factory reset.
+ * Settings: PIN, defaults, backup/restore, offline readiness, storage status, factory reset.
  */
 import { h, add, replaceChildren } from '../ui/dom.js';
 import { adminShell, card } from './shell.js';
@@ -10,6 +10,7 @@ import { importBackup, validateBackup, describeBackup } from '../domain/backup.j
 import { pickFile } from '../util/download.js';
 import { confirmDialog, alertDialog } from '../ui/confirm.js';
 import { guard, toast } from '../ui/toast.js';
+import { getOfflineStatus, retryOfflineSetup } from '../util/offline.js';
 
 /** @typedef {import('../main.js').AppContext} AppContext */
 
@@ -89,16 +90,44 @@ export async function render(root, ctx) {
     (async () => {
       const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
       const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
-      // The origin's caches can belong to other apps hosted alongside this one; show only
-      // ours. The prefix matches CACHE_PREFIX in sw.js (a worker can't export to a page).
-      const cacheNames = 'caches' in window ? (await caches.keys()).filter((n) => n.startsWith('spin-and-win-')) : [];
       replaceChildren(storageInfo,
         h('p', null, 'Persistent storage: ', h('strong', null, persisted === null ? 'not supported by this browser' : persisted ? 'granted ✔' : 'not granted'),
           persisted === false ? h('span', { class: 'muted' }, ' (the browser may clear data if the device runs out of space: keep backups)') : null),
         est ? h('p', null, `Space used: ${mb(est.usage ?? 0)}`) : null,
-        h('p', null, 'Offline copy of the app: ', cacheNames.length ? cacheNames.join(', ') : 'none (needs https:// or localhost)'),
         h('p', null, 'Address (data belongs to this address only): ', h('code', null, location.origin)));
     })();
+
+    // ---- offline readiness (see js/util/offline.js). Redraws only itself, so it can't
+    // wipe half-edited fields elsewhere on the page.
+    const offlineInfo = h('div', null, h('p', { class: 'muted' }, 'Checking…'));
+    const retryBtn = h('button', { type: 'button', class: 'secondary' }, 'Retry offline setup');
+    const showOffline = async () => {
+      const st = await getOfflineStatus();
+      if (!st.supported) {
+        replaceChildren(offlineInfo, h('p', null, h('strong', null, 'Not available here. '),
+          'Offline use needs an https:// address (or localhost) and a browser that supports it.'));
+        retryBtn.hidden = true;
+        return;
+      }
+      const workerText = { active: 'active', installing: 'downloading the app…', waiting: 'waiting to take over', none: 'not installed' }[st.worker];
+      replaceChildren(offlineInfo,
+        h('p', null, 'Ready to start without a network: ', h('strong', null, st.ready ? 'yes ✔' : 'no')),
+        h('p', null, 'Service worker: ', workerText, st.controlled ? ' (handling this page)' : ''),
+        h('p', null, 'Offline copy: ', st.caches.length ? st.caches.map((c) => `${c.name} (${c.files} files)`).join(', ') : 'none'),
+        h('p', { class: 'muted small' }, 'Page address: ', h('code', null, location.href)),
+        st.lastError ? h('p', null, 'Last problem: ', h('code', null, st.lastError)) : null,
+        st.ready ? null : h('p', { class: 'muted small' }, 'The copy is made while the app is open online. If it stays at "no", press Retry with a working connection.'));
+      retryBtn.hidden = false;
+    };
+    retryBtn.addEventListener('click', async () => {
+      retryBtn.disabled = true;
+      retryBtn.textContent = 'Setting up…';
+      await retryOfflineSetup();
+      retryBtn.disabled = false;
+      retryBtn.textContent = 'Retry offline setup';
+      await showOffline();
+    });
+    showOffline();
 
     const factoryReset = async () => {
       const first = await confirmDialog({
@@ -129,6 +158,7 @@ export async function render(root, ctx) {
         h('div', { class: 'row wrap' },
           h('button', { type: 'button', class: 'primary', onclick: () => downloadBackup(repo).then(draw) }, '⬇ Download backup'),
           h('button', { type: 'button', class: 'secondary', onclick: restore }, '⬆ Restore from backup…'))),
+      card('Offline use', offlineInfo, retryBtn),
       card('Storage', storageInfo,
         h('button', { type: 'button', class: 'secondary', onclick: async () => {
           const ok = await requestPersistentStorage(repo);

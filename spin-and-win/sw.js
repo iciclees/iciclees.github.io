@@ -13,7 +13,7 @@
  * Browsers re-install the worker when this file's bytes change.
  */
 
-const CACHE_VERSION = 'spin-and-win-v3';
+const CACHE_VERSION = 'spin-and-win-v4';
 
 /**
  * Every app on the same origin (scheme + host + port) shares one set of caches. On a
@@ -73,6 +73,7 @@ const APP_FILES = [
 	'./js/util/csv.js',
 	'./js/util/download.js',
 	'./js/util/random.js',
+	'./js/util/offline.js',
 	'./fonts/bungee.woff2',
 	'./fonts/fredoka-600.woff2',
 	'./fonts/berkshire-swash.woff2',
@@ -90,16 +91,57 @@ const APP_FILES = [
 // for pages, not workers).
 /** @typedef {Event & { waitUntil(p: Promise<unknown>): void }} ExtendableEvent */
 /** @typedef {ExtendableEvent & { request: Request, respondWith(r: Response | Promise<Response>): void }} FetchEvent */
-/** @typedef {{ skipWaiting(): Promise<void>, clients: { claim(): Promise<void> }, location: Location, addEventListener(type: string, fn: (e: any) => void): void }} SwScope */
+/** @typedef {{ url: string, postMessage(message: unknown): void }} WindowClient */
+/** @typedef {{ claim(): Promise<void>, matchAll(options: { includeUncontrolled: boolean, type: 'window' }): Promise<WindowClient[]> }} Clients */
+/** @typedef {{ skipWaiting(): Promise<void>, clients: Clients, registration: { scope: string }, location: Location, addEventListener(type: string, fn: (e: any) => void): void }} SwScope */
 const sw = /** @type {SwScope} */ (/** @type {unknown} */ (self));
 
-sw.addEventListener('install', (/** @type {ExtendableEvent} */ event) => {
-	event.waitUntil(
-		caches.open(CACHE_VERSION)
+/**
+ * Downloads one file for the offline copy, trying once more if it fails (a dropped
+ * connection shouldn't cost the whole install). The error names the file, so the app
+ * can show which one failed.
+ * @param {Cache} cache @param {string} url
+ */
+async function precacheFile(cache, url) {
+	let problem = '';
+	for (let attempt = 1; attempt <= 2; attempt++) {
+		try {
 			// cache: 'reload' skips the browser's HTTP cache so we store fresh copies.
-			.then((cache) => cache.addAll(APP_FILES.map((url) => new Request(url, { cache: 'reload' }))))
-			.then(() => sw.skipWaiting()),
-	);
+			const response = await fetch(new Request(url, { cache: 'reload' }));
+			if (response.ok) return cache.put(url, response);
+			problem = `HTTP ${response.status}`;
+		} catch (err) {
+			problem = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+		}
+	}
+	throw new Error(`${url}: ${problem}`);
+}
+
+/**
+ * Sends a message to every open page of this app. includeUncontrolled reaches pages
+ * opened before this worker existed (e.g. the very first launch); the scope check skips
+ * other apps on the same origin.
+ * @param {unknown} message
+ */
+async function tellPages(message) {
+	const pages = await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+	for (const page of pages) if (page.url.startsWith(sw.registration.scope)) page.postMessage(message);
+}
+
+sw.addEventListener('install', (/** @type {ExtendableEvent} */ event) => {
+	// All or nothing: if any file fails, the install fails and the browser tries again
+	// on the next launch. A half-filled cache is deleted rather than left behind.
+	event.waitUntil((async () => {
+		const cache = await caches.open(CACHE_VERSION);
+		try {
+			await Promise.all(APP_FILES.map((url) => precacheFile(cache, url)));
+		} catch (err) {
+			await caches.delete(CACHE_VERSION);
+			await tellPages({ type: 'sw-install-failed', error: err instanceof Error ? err.message : String(err) });
+			throw err;
+		}
+		await sw.skipWaiting();
+	})());
 });
 
 sw.addEventListener('activate', (/** @type {ExtendableEvent} */ event) => {

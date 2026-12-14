@@ -11,6 +11,7 @@ import { Gate, renderResetPin } from './admin/gate.js';
 import { parseRoute, navigate, isAdminRoute } from './router.js';
 import { h, replaceChildren } from './ui/dom.js';
 import { toast } from './ui/toast.js';
+import { registerServiceWorker } from './util/offline.js';
 import * as game from './game/gameScreen.js';
 import * as dashboard from './admin/dashboard.js';
 import * as events from './admin/events.js';
@@ -52,6 +53,8 @@ const SCREENS = {
 };
 
 async function start() {
+  // First, so the offline copy is set up even if a screen below is slow or fails.
+  registerServiceWorker();
   const root = /** @type {HTMLElement} */ (document.getElementById('app'));
   let repo;
   try {
@@ -133,17 +136,6 @@ async function start() {
 
   window.addEventListener('hashchange', show);
   await show();
-  registerServiceWorker();
-}
-
-/**
- * The service worker (sw.js) keeps a copy of the app's files so it also starts offline.
- * Browsers only allow service workers on https:// pages and on localhost.
- */
-function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
-  if (new URLSearchParams(location.search).has('nosw')) return;
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker not registered:', err));
 }
 
 start();
