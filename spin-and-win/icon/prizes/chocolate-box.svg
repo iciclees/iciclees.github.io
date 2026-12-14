@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Lid, propped up behind the box, with a gold ribbon and bow -->
+  <path d="M20 6 H108 L118 46 H10 Z" fill="#b5122a"/>
+  <path d="M59 6 H69 L71 46 H57 Z" fill="#f2c14e"/>
+  <path d="M64 22 C54 8 42 12 49 23 C53 29 60 26 64 22 Z" fill="#f2c14e" stroke="#c9952e" stroke-width="1.5"/>
+  <path d="M64 22 C74 8 86 12 79 23 C75 29 68 26 64 22 Z" fill="#f2c14e" stroke="#c9952e" stroke-width="1.5"/>
+  <circle cx="64" cy="22" r="4.5" fill="#d9a23a"/>
+  <!-- Box: dark front face showing below the lighter top, gold rim, brown tray -->
+  <rect x="6" y="40" width="116" height="82" rx="10" fill="#8f0d21"/>
+  <rect x="6" y="40" width="116" height="74" rx="10" fill="#d7192f"/>
+  <rect x="12" y="46" width="104" height="62" rx="7" fill="#f2c14e"/>
+  <rect x="16" y="50" width="96" height="54" rx="5" fill="#4a2414"/>
+  <!-- Paper cups (dashed edge suggests the fluting) -->
+  <g fill="#c98d5a" stroke="#9a6036" stroke-width="2" stroke-dasharray="2 2">
+    <circle cx="33" cy="64" r="11.5"/>
+    <circle cx="64" cy="64" r="11.5"/>
+    <circle cx="95" cy="64" r="11.5"/>
+    <circle cx="33" cy="90" r="11.5"/>
+    <circle cx="64" cy="90" r="11.5"/>
+    <circle cx="95" cy="90" r="11.5"/>
+  </g>
+  <!-- Dark round with white drizzle -->
+  <circle cx="33" cy="64" r="8.5" fill="#3b1d10"/>
+  <path d="M27 62 L30 67 L33 61 L36 67 L39 62" fill="none" stroke="#fff4e0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Milk square -->
+  <rect x="56.5" y="56.5" width="15" height="15" rx="3" fill="#8b4f2a"/>
+  <rect x="59.5" y="59.5" width="9" height="9" rx="2" fill="none" stroke="#b0703f" stroke-width="1.5"/>
+  <!-- White truffle with dark stripes -->
+  <circle cx="95" cy="64" r="8.5" fill="#f6ead2"/>
+  <path d="M89 61 Q95 58.5 101 61 M88.5 65.5 Q95 63 101.5 65.5 M90.5 70 Q95 68 99.5 70" fill="none" stroke="#5a2d1a" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Pink heart -->
+  <path d="M33 98 C24 91 24.5 82.5 29.5 82.5 C31.5 82.5 33 84 33 85.5 C33 84 34.5 82.5 36.5 82.5 C41.5 82.5 42 91 33 98 Z" fill="#e8578a"/>
+  <ellipse cx="29.5" cy="86" rx="2" ry="1.4" fill="#fbc3d6"/>
+  <!-- Gold-foil wrapped -->
+  <circle cx="64" cy="90" r="8.5" fill="#e6a817"/>
+  <path d="M58 92 L62 89 L66 93 L70 89" fill="none" stroke="#b8860b" stroke-width="1.2" stroke-linejoin="round"/>
+  <ellipse cx="61" cy="86.5" rx="3" ry="2" fill="#fff0b3"/>
+  <!-- Topped with a hazelnut -->
+  <circle cx="95" cy="90" r="8.5" fill="#6b3519"/>
+  <ellipse cx="95" cy="89" rx="3.6" ry="4.4" fill="#c68642"/>
+  <ellipse cx="95" cy="85.4" rx="2.2" ry="1.3" fill="#7a4a22"/>
+</svg>

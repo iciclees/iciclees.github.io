@@ -1,0 +1,143 @@
+// @ts-check
+/**
+ * Settings: PIN, defaults, backup/restore, storage status, factory reset.
+ */
+import { h, add, replaceChildren } from '../ui/dom.js';
+import { adminShell, card } from './shell.js';
+import { createPinFlow, requestPersistentStorage } from './gate.js';
+import { downloadBackup } from './actions.js';
+import { importBackup, validateBackup, describeBackup } from '../domain/backup.js';
+import { pickFile } from '../util/download.js';
+import { confirmDialog, alertDialog } from '../ui/confirm.js';
+import { guard, toast } from '../ui/toast.js';
+
+/** @typedef {import('../main.js').AppContext} AppContext */
+
+/** @param {number} bytes */
+const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+/** @param {HTMLElement} root @param {AppContext} ctx */
+export async function render(root, ctx) {
+  const { repo } = ctx;
+
+  const draw = async () => {
+    const s = await repo.getSettings();
+    const lastBackup = await repo.getKV('lastBackupAt', /** @type {number | null} */ (null));
+
+    // ---- defaults
+    const duration = h('input', { type: 'range', min: '2', max: '10', step: '0.5', value: String(s.spinDurationMs / 1000) });
+    const durationLabel = h('span', { class: 'strong' });
+    const showDuration = () => (durationLabel.textContent = `${duration.value} s`);
+    duration.addEventListener('input', showDuration);
+    showDuration();
+    const autoDismiss = h('input', { type: 'number', min: '0', max: '120', step: '1', value: String(s.autoDismissSec), class: 'short' });
+    const soundOn = h('input', { type: 'checkbox', checked: s.soundOn });
+    const showRemaining = h('input', { type: 'checkbox', checked: s.showRemaining });
+    const defaults = h('form', { class: 'form' },
+      h('div', { class: 'field' }, h('span', null, 'Spin duration'), h('div', { class: 'row align-center' }, duration, durationLabel)),
+      h('label', { class: 'field' }, h('span', null, 'Close the result after (seconds, 0 = wait for “Next player”)'), autoDismiss),
+      h('label', { class: 'toggle-row' }, soundOn, h('span', null, 'Sound on (players can also mute on the game screen)')),
+      h('label', { class: 'toggle-row' }, showRemaining, h('span', null, 'Show the “prizes left” panel in new events')),
+      h('div', { class: 'row' }, h('button', { type: 'submit', class: 'primary' }, 'Save settings')));
+    defaults.addEventListener('submit', (e) => {
+      e.preventDefault();
+      guard(() => repo.saveSettings({
+        spinDurationMs: Math.round(Number(duration.value) * 1000),
+        autoDismissSec: Math.max(0, Math.round(Number(autoDismiss.value) || 0)),
+        soundOn: soundOn.checked,
+        showRemaining: showRemaining.checked,
+      }), 'Settings saved');
+    });
+
+    // ---- PIN
+    const changePin = async () => {
+      const pin = await createPinFlow('New admin PIN', 'Choose 4 to 8 digits');
+      if (pin) await guard(() => ctx.gate.setPin(pin), 'PIN changed');
+    };
+
+    // ---- backup / restore
+    const restore = async () => {
+      const file = await pickFile('.json,application/json');
+      if (!file) return;
+      /** @type {any} */
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch {
+        toast('That file is not valid JSON.', 'error');
+        return;
+      }
+      const err = validateBackup(data);
+      if (err) {
+        await alertDialog('Cannot restore', err);
+        return;
+      }
+      const ok = await confirmDialog({
+        title: 'Replace ALL data with this backup?',
+        message: h('div', null, h('p', null, `The backup contains ${describeBackup(data)}.`), h('p', null, h('strong', null, 'Everything currently on this device will be replaced.'), ' Download a backup first if unsure.')),
+        confirmLabel: 'Replace everything',
+        danger: true,
+      });
+      if (!ok) return;
+      await guard(() => importBackup(repo, data), 'Backup restored');
+      // The restored data may have a different PIN; admin stays unlocked for this session.
+      draw();
+    };
+
+    // ---- storage
+    const storageInfo = h('div', { class: 'muted' }, 'Checking…');
+    (async () => {
+      const persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : null;
+      const est = navigator.storage?.estimate ? await navigator.storage.estimate() : null;
+      // The origin's caches can belong to other apps hosted alongside this one; show only
+      // ours. The prefix matches CACHE_PREFIX in sw.js (a worker can't export to a page).
+      const cacheNames = 'caches' in window ? (await caches.keys()).filter((n) => n.startsWith('spin-and-win-')) : [];
+      replaceChildren(storageInfo,
+        h('p', null, 'Persistent storage: ', h('strong', null, persisted === null ? 'not supported by this browser' : persisted ? 'granted ✔' : 'not granted'),
+          persisted === false ? h('span', { class: 'muted' }, ' (the browser may clear data if the device runs out of space: keep backups)') : null),
+        est ? h('p', null, `Space used: ${mb(est.usage ?? 0)}`) : null,
+        h('p', null, 'Offline copy of the app: ', cacheNames.length ? cacheNames.join(', ') : 'none (needs https:// or localhost)'),
+        h('p', null, 'Address (data belongs to this address only): ', h('code', null, location.origin)));
+    })();
+
+    const factoryReset = async () => {
+      const first = await confirmDialog({
+        title: 'Factory reset?',
+        message: h('div', null, h('p', null, 'This erases every event, all history, the catalog, custom themes, settings and the PIN on this device.'),
+          h('p', null, 'Download a backup first if you might need any of it.')),
+        confirmLabel: 'Continue',
+        danger: true,
+      });
+      if (!first) return;
+      const second = await confirmDialog({ title: 'Are you absolutely sure?', message: 'This cannot be undone.', confirmLabel: 'Erase everything', danger: true });
+      if (!second) return;
+      await guard(() => repo.factoryReset(), 'All data erased');
+      ctx.gate.lock();
+      ctx.navigate('/');
+    };
+
+    const content = adminShell(root, ctx, '/admin/settings');
+    add(content, 
+      h('div', { class: 'page-head' }, h('h1', null, 'Settings')),
+      card('Game defaults', defaults),
+      card('Admin PIN',
+        h('p', { class: 'muted' }, 'To open admin: press and hold the top-left corner of the game screen for 2 seconds. Forgotten PIN? Open ', h('code', null, '#/reset-pin'), ' in the address bar.'),
+        h('button', { type: 'button', class: 'secondary', onclick: changePin }, 'Change PIN')),
+      card('Backup & restore',
+        h('p', null, lastBackup ? `Last backup: ${new Date(lastBackup).toLocaleString()}` : 'No backup made yet on this device.'),
+        h('p', { class: 'muted small' }, 'Backups are also how you move data to another device or address (e.g. from the laptop to the iPad).'),
+        h('div', { class: 'row wrap' },
+          h('button', { type: 'button', class: 'primary', onclick: () => downloadBackup(repo).then(draw) }, '⬇ Download backup'),
+          h('button', { type: 'button', class: 'secondary', onclick: restore }, '⬆ Restore from backup…'))),
+      card('Storage', storageInfo,
+        h('button', { type: 'button', class: 'secondary', onclick: async () => {
+          const ok = await requestPersistentStorage(repo);
+          toast(ok ? 'Persistent storage granted' : 'The browser did not grant persistent storage', ok ? 'success' : 'info');
+          draw();
+        } }, 'Ask for persistent storage')),
+      card('Danger zone', h('button', { type: 'button', class: 'danger', onclick: factoryReset }, 'Factory reset…')));
+  };
+
+  // No automatic redraw on data changes here: it would wipe half-edited fields.
+  await draw();
+}

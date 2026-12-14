@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Spin &amp; Win</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="description" content="A prize-draw slot reel for office contests." />
+    <meta name="theme-color" content="#1d1240" />
+    <!-- iOS: run full-screen when launched from the home screen -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Spin &amp; Win" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="icon/icon-192.png" />
+    <link rel="apple-touch-icon" href="icon/apple-touch-icon.png" />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/game.css" />
+    <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body>
+<div id="app"></div>
+<noscript>Spin &amp; Win needs JavaScript.</noscript>
+<script>
+    // ES modules do not load from file:// pages, so explain how to start the app instead.
+    if (location.protocol === 'file:') {
+        document.getElementById('app').innerHTML =
+            '<div class="fatal"><h1>Please start the app with serve.bat</h1>' +
+            '<p>This page was opened as a file. Browsers only run this app from a web address.</p>' +
+            '<p>Double-click <b>serve.bat</b> in the app folder (or run <code>python serve.py</code>), ' +
+            'then use the browser window it opens: <code>http://localhost:8000</code>.</p></div>';
+    }
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

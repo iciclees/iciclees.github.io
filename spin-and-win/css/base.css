@@ -1,0 +1,174 @@
+/* Base styles shared by the game and admin screens: fonts, reset, buttons, forms,
+   dialogs, toasts and the PIN pad. */
+
+/* Bundled display fonts (SIL Open Font License, see fonts/OFL-*.txt). */
+@font-face { font-family: "Bungee"; src: url("../fonts/bungee.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Fredoka"; src: url("../fonts/fredoka-600.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Berkshire Swash"; src: url("../fonts/berkshire-swash.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Creepster"; src: url("../fonts/creepster.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Pacifico"; src: url("../fonts/pacifico.woff2") format("woff2"); font-display: swap; }
+
+:root {
+    /* Admin / dialog palette (the game screen uses the theme's variables instead). */
+    --a-bg: #f4f5f9;
+    --a-card: #ffffff;
+    --a-text: #1d2133;
+    --a-muted: #6a6f85;
+    --a-border: #e1e4ee;
+    --a-primary: #5b3fd1;
+    --a-primary-text: #ffffff;
+    --a-danger: #cf3044;
+    --a-warn-bg: #fff5d6;
+    --a-warn: #8a5a00;
+    --a-radius: 12px;
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+    /* Theme variables (overwritten by applyTheme). */
+    --bg: #1d1240;
+    --surface: #2e1d5e;
+    --primary: #ffcc33;
+    --accent: #ff4f8b;
+    --text: #ffffff;
+    --reel-bg: #fffaf0;
+    --reel-text: #2a1b4f;
+    --reel-frame: #ffcc33;
+    --button: #ff4f8b;
+    --button-text: #ffffff;
+    --font-display: var(--font-ui);
+    --font-body: var(--font-ui);
+    --bg-image: none;
+
+    /* Game-screen size unit: scales everything with the screen. */
+    --u: min(1vh, 0.62vw);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+    font-family: var(--font-ui);
+    color: var(--a-text);
+    background: var(--a-bg);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+img { max-width: 100%; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; background: rgba(0, 0, 0, 0.06); padding: 1px 5px; border-radius: 4px; }
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- buttons */
+button, .button {
+    font: inherit;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    background: var(--a-primary);
+    color: var(--a-primary-text);
+    transition: filter 0.15s, transform 0.05s;
+    touch-action: manipulation;
+}
+button:hover:not(:disabled), .button:hover { filter: brightness(1.08); }
+button:active:not(:disabled), .button:active { transform: translateY(1px); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.secondary, .button.secondary { background: #fff; color: var(--a-text); border-color: var(--a-border); }
+button.secondary:hover:not(:disabled), .button.secondary:hover { background: #f6f5ff; filter: none; }
+button.danger, .button.danger { background: var(--a-danger); color: #fff; }
+button.small, .button.small { min-height: 32px; padding: 4px 10px; font-size: 0.88rem; border-radius: 8px; }
+button.big, .button.big { min-height: 48px; padding: 10px 22px; font-size: 1.05rem; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--a-primary) 55%, transparent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ forms */
+input[type=text], input[type=number], input[type=search], select, textarea {
+    font: inherit;
+    font-size: 1rem; /* 16px+ stops iOS zooming into fields */
+    min-height: 40px;
+    padding: 7px 10px;
+    border: 1px solid var(--a-border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--a-text);
+    width: 100%;
+}
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--a-primary); flex: none; }
+input[type=color] { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--a-border); border-radius: 8px; background: #fff; cursor: pointer; }
+input[type=range] { accent-color: var(--a-primary); width: 220px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > span:first-child { font-size: 0.85rem; font-weight: 600; color: var(--a-muted); }
+.form { display: flex; flex-direction: column; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.form-error { color: var(--a-danger); font-size: 0.9rem; min-height: 1.2em; }
+.toggle-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.stepper { display: inline-flex; align-items: stretch; }
+.stepper input { width: 76px; text-align: center; border-radius: 0; border-left: 0; border-right: 0; -moz-appearance: textfield; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.stepper button { min-width: 40px; padding: 0 10px; font-size: 1.2rem; }
+.stepper button:first-child { border-radius: 8px 0 0 8px; }
+.stepper button:last-child { border-radius: 0 8px 8px 0; }
+
+/* ----------------------------------------------------------- image picker */
+.image-picker { display: flex; gap: 14px; align-items: flex-start; }
+.picker-preview { width: 84px; height: 84px; flex: none; border-radius: 12px; border: 1px dashed var(--a-border); display: flex; align-items: center; justify-content: center; background: #fafafe; overflow: hidden; }
+.picker-preview.busy { opacity: 0.4; }
+.picker-preview img { width: 100%; height: 100%; object-fit: contain; }
+.picker-preview .emoji { font-size: 48px; line-height: 1; }
+.picker-controls { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.emoji-row { flex-wrap: wrap; align-items: center; }
+.emoji-input { width: 64px !important; text-align: center; font-size: 1.3rem !important; }
+.quick-emoji { display: flex; flex-wrap: wrap; gap: 2px; }
+.emoji-btn { background: transparent; color: inherit; min-height: 34px; padding: 2px 5px; font-size: 1.25rem; border-radius: 6px; }
+.emoji-btn:hover { background: #f0eefc !important; }
+.builtin-row { flex-wrap: wrap; align-items: center; }
+.builtin-btn img { width: 28px; height: 28px; object-fit: contain; display: block; }
+
+/* --------------------------------------------------------------- dialogs */
+.modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 12, 30, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade-in 0.15s ease-out; }
+.modal { background: var(--a-card); color: var(--a-text); font-family: var(--font-ui); border-radius: 16px; width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); animation: pop-in 0.18s ease-out; }
+.modal-title { margin: 0; padding: 20px 22px 4px; font-size: 1.25rem; }
+.modal-body { padding: 12px 22px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 22px 20px; flex-wrap: wrap; }
+.confirm-message p { margin: 0 0 10px; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { transform: scale(0.94); opacity: 0; } }
+
+/* ----------------------------------------------------------------- toasts */
+.toast-host { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast { background: #23203a; color: #fff; font-family: var(--font-ui); padding: 10px 18px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); max-width: 90vw; animation: pop-in 0.18s ease-out; transition: opacity 0.4s; }
+.toast.success { background: #17784a; }
+.toast.error { background: #b4232f; }
+.toast.leaving { opacity: 0; }
+
+/* ---------------------------------------------------------------- PIN pad */
+.pin-backdrop { position: fixed; inset: 0; z-index: 1500; background: rgba(10, 8, 22, 0.8); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.pin-box { background: #fff; color: var(--a-text); font-family: var(--font-ui); border-radius: 22px; padding: 24px; width: 300px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.pin-box.shake { animation: shake 0.4s; }
+.pin-title { font-size: 1.2rem; font-weight: 700; }
+.pin-msg { color: var(--a-muted); min-height: 1.4em; margin: 4px 0 10px; font-size: 0.92rem; }
+.pin-dots { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; min-height: 16px; }
+.pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--a-primary); }
+.pin-dots span.on { background: var(--a-primary); }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pin-pad .key { min-height: 58px; font-size: 1.4rem; background: #f1effb; color: var(--a-text); border-radius: 14px; }
+.pin-pad .key.ok { background: var(--a-primary); color: #fff; font-size: 1.05rem; }
+.pin-cancel { margin-top: 14px; background: transparent; color: var(--a-muted); }
+@keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
+/* ---------------------------------------------------------------- misc */
+.fatal { max-width: 640px; margin: 10vh auto; padding: 24px; font-family: var(--font-ui); background: #fff; border-radius: 16px; box-shadow: 0 6px 30px rgba(0, 0, 0, 0.12); color: #1d2133; }
+.fatal pre { white-space: pre-wrap; color: #b4232f; }
+.muted { color: var(--a-muted); }
+.small { font-size: 0.86rem; }
+.strong { font-weight: 700; }
+.nowrap { white-space: nowrap; }
+.row { display: flex; gap: 10px; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.row.align-end { align-items: flex-end; }
+.row.align-center { align-items: center; }
+.grow { flex: 1 1 200px; }
+.emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
