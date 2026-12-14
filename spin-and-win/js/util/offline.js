@@ -72,6 +72,29 @@ export function registerServiceWorker() {
 }
 
 /**
+ * Raw facts about this browser, shown when offline use isn't working so they can be
+ * read off a device without developer tools.
+ * @typedef {object} OfflineEnvironment
+ * @property {boolean} secure  the page counts as secure (https:// or localhost); required
+ * @property {boolean} swApi  navigator.serviceWorker exists
+ * @property {boolean} cacheApi  window.caches exists
+ * @property {boolean} standalone  running as a home-screen / installed app, not a browser tab
+ * @property {string} userAgent  the browser's self-description (name, version, OS)
+ */
+
+/** @returns {OfflineEnvironment} */
+export function getOfflineEnvironment() {
+  return {
+    secure: window.isSecureContext,
+    swApi: 'serviceWorker' in navigator,
+    cacheApi: 'caches' in window,
+    standalone: matchMedia('(display-mode: standalone)').matches
+      || /** @type {Navigator & { standalone?: boolean }} */ (navigator).standalone === true, // the latter: older iOS
+    userAgent: navigator.userAgent,
+  };
+}
+
+/**
  * @typedef {object} OfflineStatus
  * @property {boolean} supported  the browser allows service workers here
  * @property {'active' | 'installing' | 'waiting' | 'none'} worker

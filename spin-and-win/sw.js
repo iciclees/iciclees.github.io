@@ -13,7 +13,7 @@
  * Browsers re-install the worker when this file's bytes change.
  */
 
-const CACHE_VERSION = 'spin-and-win-v4';
+const CACHE_VERSION = 'spin-and-win-v5';
 
 /**
  * Every app on the same origin (scheme + host + port) shares one set of caches. On a

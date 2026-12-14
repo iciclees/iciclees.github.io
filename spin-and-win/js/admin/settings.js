@@ -10,7 +10,7 @@ import { importBackup, validateBackup, describeBackup } from '../domain/backup.j
 import { pickFile } from '../util/download.js';
 import { confirmDialog, alertDialog } from '../ui/confirm.js';
 import { guard, toast } from '../ui/toast.js';
-import { getOfflineStatus, retryOfflineSetup } from '../util/offline.js';
+import { getOfflineStatus, getOfflineEnvironment, retryOfflineSetup } from '../util/offline.js';
 
 /** @typedef {import('../main.js').AppContext} AppContext */
 
@@ -101,11 +101,28 @@ export async function render(root, ctx) {
     // wipe half-edited fields elsewhere on the page.
     const offlineInfo = h('div', null, h('p', { class: 'muted' }, 'Checking…'));
     const retryBtn = h('button', { type: 'button', class: 'secondary' }, 'Retry offline setup');
+    /** Facts about the browser, to read off (or photograph) when offline use isn't working. */
+    const environmentDetails = () => {
+      const env = getOfflineEnvironment();
+      /** @param {boolean} ok */
+      const yn = (ok) => (ok ? 'yes' : 'NO');
+      return h('ul', { class: 'muted small' },
+        h('li', null, 'Secure page (https:// or localhost): ', yn(env.secure)),
+        h('li', null, 'Service worker support (navigator.serviceWorker): ', yn(env.swApi)),
+        h('li', null, 'Offline storage support (caches): ', yn(env.cacheApi)),
+        h('li', null, 'Running as: ', env.standalone ? 'home-screen app' : 'browser tab'),
+        h('li', null, 'Browser: ', h('code', null, env.userAgent)));
+    };
     const showOffline = async () => {
       const st = await getOfflineStatus();
       if (!st.supported) {
-        replaceChildren(offlineInfo, h('p', null, h('strong', null, 'Not available here. '),
-          'Offline use needs an https:// address (or localhost) and a browser that supports it.'));
+        const env = getOfflineEnvironment();
+        replaceChildren(offlineInfo,
+          h('p', null, h('strong', null, 'Not available here. '),
+            env.secure
+              ? 'This browser isn’t offering offline support to this page. On an iPad or iPhone, a web content filter (Screen Time or a device-management profile) can switch it off.'
+              : 'Offline use needs an https:// address (or localhost).'),
+          environmentDetails());
         retryBtn.hidden = true;
         return;
       }
@@ -116,7 +133,8 @@ export async function render(root, ctx) {
         h('p', null, 'Offline copy: ', st.caches.length ? st.caches.map((c) => `${c.name} (${c.files} files)`).join(', ') : 'none'),
         h('p', { class: 'muted small' }, 'Page address: ', h('code', null, location.href)),
         st.lastError ? h('p', null, 'Last problem: ', h('code', null, st.lastError)) : null,
-        st.ready ? null : h('p', { class: 'muted small' }, 'The copy is made while the app is open online. If it stays at "no", press Retry with a working connection.'));
+        st.ready ? null : h('p', { class: 'muted small' }, 'The copy is made while the app is open online. If it stays at "no", press Retry with a working connection.'),
+        st.ready ? null : environmentDetails());
       retryBtn.hidden = false;
     };
     retryBtn.addEventListener('click', async () => {
