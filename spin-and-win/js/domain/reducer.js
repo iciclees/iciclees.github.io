@@ -40,6 +40,8 @@ const isNonNegInt = (n) => typeof n === 'number' && Number.isInteger(n) && n >= 
 const isWeight = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 /** @param {unknown} s */
 const nonEmpty = (s) => typeof s === 'string' && s.trim().length > 0;
+/** @param {unknown} s */
+const isOptionalString = (s) => s === null || typeof s === 'string';
 
 /**
  * Checks whether an entry may be appended to a log whose current state is `state`.
@@ -67,6 +69,11 @@ export function validateEntry(state, type, p) {
     case 'prize_removed':
       if (state.status !== 'setup') return 'Prize lines can only be removed before the event starts.';
       if (!line(p?.lineId)) return 'Unknown prize line.';
+      return null;
+    case 'prize_edited':
+      if (!line(p?.lineId)) return 'Unknown prize line.';
+      if (!nonEmpty(p.name)) return 'A prize needs a name.';
+      if (!isOptionalString(p.imageId) || !isOptionalString(p.emoji)) return 'Invalid picture.';
       return null;
     case 'stock_adjusted': {
       const l = line(p?.lineId);
@@ -150,6 +157,17 @@ function applyEntry(st, e) {
       st.lines = st.lines.filter((l) => l.lineId !== p.lineId);
       st.lineById.delete(p.lineId);
       break;
+    case 'prize_edited': {
+      const l = /** @type {LineState} */ (st.lineById.get(p.lineId));
+      l.name = p.name.trim();
+      l.imageId = p.imageId;
+      l.emoji = p.emoji;
+      // Spins carry a copy of the prize name only so screens don't have to look the line
+      // up; the line is the source of truth. An edit is a correction, so earlier spins
+      // show the corrected name too (the log itself still holds the original).
+      for (const s of st.spins) if (s.lineId === p.lineId) s.prizeName = l.name;
+      break;
+    }
     case 'stock_adjusted': {
       const l = /** @type {LineState} */ (st.lineById.get(p.lineId));
       // Count changes before the event starts are part of the starting stock;

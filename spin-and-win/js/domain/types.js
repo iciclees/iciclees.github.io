@@ -31,6 +31,7 @@
  * @typedef {object} PayloadMap
  * @property {PrizeAddedPayload} prize_added
  * @property {{ lineId: string }} prize_removed
+ * @property {{ lineId: string, name: string, imageId: string | null, emoji: string | null }} prize_edited
  * @property {{ lineId: string, delta: number, reason: string }} stock_adjusted
  * @property {{ lineId: string, weight: number }} weight_changed
  * @property {{}} event_started

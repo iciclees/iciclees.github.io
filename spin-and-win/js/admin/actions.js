@@ -6,6 +6,7 @@ import { h, prizeVisual, fmtDateTime } from '../ui/dom.js';
 import { openModal } from '../ui/modal.js';
 import { confirmDialog, promptDialog, alertDialog } from '../ui/confirm.js';
 import { stepper } from '../ui/stepper.js';
+import { imagePicker } from '../ui/imagePicker.js';
 import { guard, toast } from '../ui/toast.js';
 import { lastValidSpin } from '../domain/reducer.js';
 import { exportBackup } from '../domain/backup.js';
@@ -15,6 +16,7 @@ import { downloadFile, dateStamp } from '../util/download.js';
 /** @typedef {import('../domain/types.js').EventState} EventState */
 /** @typedef {import('../domain/types.js').SpinState} SpinState */
 /** @typedef {import('../domain/types.js').LineState} LineState */
+/** @typedef {import('../domain/types.js').CatalogItem} CatalogItem */
 
 /** @param {SpinState} s */
 export const describeSpin = (s) => (s.playerName ? `${s.playerName} won ${s.prizeName}` : `${s.prizeName} won (no name given)`);
@@ -126,6 +128,50 @@ export async function adjustStockDialog(repo, eventId, lineId) {
   });
 }
 
+/**
+ * Corrects a prize line's name and picture (e.g. a typo made while setting up).
+ * @param {Repo} repo @param {string} eventId @param {LineState} line
+ * @param {CatalogItem | undefined} catalogItem the item the line was copied from, if it still exists
+ * @param {boolean} started the event has started, so spins may already show this prize
+ */
+export function editLineDialog(repo, eventId, line, catalogItem, started) {
+  const name = h('input', { type: 'text', value: line.name, maxlength: '60' });
+  const picker = imagePicker(repo, { imageId: line.imageId, emoji: line.emoji });
+  const syncCatalog = h('input', { type: 'checkbox', checked: true });
+  const error = h('div', { class: 'form-error' });
+  openModal({
+    title: 'Edit prize',
+    body: h('div', { class: 'form' },
+      h('label', { class: 'field' }, h('span', null, 'Name'), name),
+      h('div', { class: 'field' }, h('span', null, 'Picture'), picker.el),
+      catalogItem ? h('label', { class: 'toggle-row' }, syncCatalog, h('span', null, `Also update “${catalogItem.name}” in the catalog`)) : null,
+      started ? h('p', { class: 'muted small' }, 'Spins already awarded will show the new name.') : null,
+      error),
+    actions: [
+      { label: 'Cancel' },
+      {
+        label: 'Save',
+        kind: 'primary',
+        onClick: async () => {
+          if (!name.value.trim()) {
+            error.textContent = 'Please enter a name.';
+            return false;
+          }
+          const v = await picker.value();
+          try {
+            await repo.editPrizeLine(eventId, line.lineId, { name: name.value, imageId: v.imageId, emoji: v.emoji }, { updateCatalog: !!catalogItem && syncCatalog.checked });
+            toast('Prize updated', 'success');
+            return true;
+          } catch (err) {
+            error.textContent = err instanceof Error ? err.message : String(err);
+            return false;
+          }
+        },
+      },
+    ],
+  });
+}
+
 /** Downloads a full backup file and records when it was made. @param {Repo} repo */
 export async function downloadBackup(repo) {
   await guard(async () => {
@@ -155,7 +201,7 @@ const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
  * with totals. `extra` adds a cell of controls per line.
  * @param {EventState} st
  * @param {Map<string, string | null>} urls
- * @param {{ weightCell?: (l: LineState) => Node, countCell?: (l: LineState) => Node, extra?: (l: LineState) => Node | null }} [opts]
+ * @param {{ weightCell?: (l: LineState) => Node, countCell?: (l: LineState) => Node, extra?: (l: LineState) => import('../ui/dom.js').Child }} [opts]
  */
 export function lineTable(st, urls, opts = {}) {
   const tot = st.lines.reduce((a, l) => ({ initial: a.initial + l.initial, adj: a.adj + l.adjustments, awarded: a.awarded + l.awarded, remaining: a.remaining + l.remaining }), { initial: 0, adj: 0, awarded: 0, remaining: 0 });

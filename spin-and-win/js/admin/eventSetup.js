@@ -4,7 +4,7 @@
  */
 import { h, add } from '../ui/dom.js';
 import { adminShell, card, keepScroll } from './shell.js';
-import { adjustStockDialog, lineTable, lineImageUrls } from './actions.js';
+import { adjustStockDialog, editLineDialog, lineTable, lineImageUrls } from './actions.js';
 import { duplicateEventFlow } from './events.js';
 import { listAllThemes } from '../theme/presets.js';
 import { stepper } from '../ui/stepper.js';
@@ -33,7 +33,8 @@ export async function render(root, ctx) {
     const st = await repo.getEventState(eventId);
     const urls = await lineImageUrls(repo, st);
     const themes = await listAllThemes(repo);
-    const catalog = (await repo.listCatalog()).filter((c) => !c.archived);
+    const allCatalog = await repo.listCatalog();
+    const catalog = allCatalog.filter((c) => !c.archived);
     const settings = await repo.getSettings();
     const closed = st.status === 'closed';
     const setup = st.status === 'setup';
@@ -122,13 +123,15 @@ export async function render(root, ctx) {
     /** @param {LineState} l */
     const extra = (l) => {
       if (closed) return null;
+      const edit = h('button', { type: 'button', class: 'small secondary', onclick: () =>
+        editLineDialog(repo, eventId, l, l.catalogId ? allCatalog.find((c) => c.id === l.catalogId) : undefined, !setup) }, 'Edit');
       if (setup) {
-        return h('button', { type: 'button', class: 'small secondary', onclick: async () => {
+        return [edit, h('button', { type: 'button', class: 'small secondary', onclick: async () => {
           const ok = await confirmDialog({ title: `Remove ${l.name}?`, confirmLabel: 'Remove', danger: true });
           if (ok) guard(() => repo.append(eventId, 'prize_removed', { lineId: l.lineId }));
-        } }, 'Remove');
+        } }, 'Remove')];
       }
-      return h('button', { type: 'button', class: 'small secondary', onclick: () => adjustStockDialog(repo, eventId, l.lineId) }, '± Adjust');
+      return [edit, h('button', { type: 'button', class: 'small secondary', onclick: () => adjustStockDialog(repo, eventId, l.lineId) }, '± Adjust')];
     };
 
     const linesCard = card('Prizes',

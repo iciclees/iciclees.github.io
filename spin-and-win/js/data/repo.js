@@ -290,6 +290,30 @@ export class Repo extends EventTarget {
     return /** @type {EventRecord} */ (await this.getEvent(ev.id));
   }
 
+  /**
+   * Corrects a prize line's name and picture (a `prize_edited` log entry). With
+   * `updateCatalog`, the catalog item the line was copied from gets the same values.
+   * The log is written first; the catalog is a separate write, so if that one fails
+   * only the catalog is left stale.
+   * @param {string} eventId
+   * @param {string} lineId
+   * @param {{ name: string, imageId: string | null, emoji: string | null }} values
+   * @param {{ updateCatalog?: boolean }} [opts]
+   */
+  async editPrizeLine(eventId, lineId, values, opts = {}) {
+    const name = values.name.trim();
+    const st = await this.getEventState(eventId);
+    const line = st.lineById.get(lineId);
+    if (!line) throw new UserError('Unknown prize line.');
+    const changed = name !== line.name || values.imageId !== line.imageId || values.emoji !== line.emoji;
+    if (changed) await this.append(eventId, 'prize_edited', { lineId, name, imageId: values.imageId, emoji: values.emoji });
+    if (opts.updateCatalog && line.catalogId) {
+      /** @type {CatalogItem | undefined} */
+      const item = await this._get('catalog', line.catalogId);
+      if (item) await this.saveCatalogItem({ ...item, name, imageId: values.imageId, emoji: values.emoji });
+    }
+  }
+
   // ---------------------------------------------------------------------- log
 
   /** @param {IDBTransaction} tx @param {string} eventId @returns {Promise<LogEntry[]>} */

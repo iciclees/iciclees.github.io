@@ -30,7 +30,7 @@ const FILTERS = [
 /** @type {Record<string, string>} */
 const KIND = {
   spin: 'spin', spin_voided: 'void', spin_name_edited: 'void',
-  prize_added: 'stock', prize_removed: 'stock', stock_adjusted: 'stock', weight_changed: 'stock',
+  prize_added: 'stock', prize_removed: 'stock', prize_edited: 'stock', stock_adjusted: 'stock', weight_changed: 'stock',
   event_started: 'status', event_closed: 'status', event_reopened: 'status', settings_changed: 'settings',
 };
 
@@ -49,9 +49,16 @@ const NAME_MODE_LABEL = new Map(/** @type {readonly (readonly [string, string])[
  */
 export function describeLog(log, themeNames = new Map()) {
   const st = deriveEventState(log);
+  // Each line's latest name (an edit corrects every row that mentions the prize), and
+  // separately its look as the log is walked, so an edit row can say what it changed.
   /** @type {Map<string, string>} */
   const lineName = new Map();
-  for (const e of log) if (e.type === 'prize_added') lineName.set(e.payload.lineId, e.payload.nameSnapshot);
+  for (const e of log) {
+    if (e.type === 'prize_added') lineName.set(e.payload.lineId, e.payload.nameSnapshot);
+    if (e.type === 'prize_edited' && lineName.has(e.payload.lineId) && typeof e.payload.name === 'string') lineName.set(e.payload.lineId, e.payload.name.trim());
+  }
+  /** @type {Map<string, { name: string, imageId: string | null, emoji: string | null }>} */
+  const lookSoFar = new Map();
   const spinById = new Map(st.spins.map((s) => [s.spinId, s]));
   /** @param {string} id */
   const ln = (id) => lineName.get(id) ?? 'unknown prize';
@@ -64,10 +71,23 @@ export function describeLog(log, themeNames = new Map()) {
     const row = { entry: e, text: '', player: '', prize: '', change: '', reason: '', voided: false, spin: null, kind: KIND[e.type] ?? 'settings' };
     switch (e.type) {
       case 'prize_added':
-        row.prize = p.nameSnapshot;
+        lookSoFar.set(p.lineId, { name: p.nameSnapshot, imageId: p.imageIdSnapshot ?? null, emoji: p.emojiSnapshot ?? null });
+        row.prize = ln(p.lineId);
         row.change = `+${p.count}`;
         row.text = `Prize added: ${p.nameSnapshot} × ${p.count}${p.weight !== 1 ? ` (weight ${p.weight})` : ''}`;
         break;
+      case 'prize_edited': {
+        const before = lookSoFar.get(p.lineId);
+        const name = String(p.name ?? '').trim();
+        const renamed = !!before && before.name !== name;
+        const newPicture = !!before && (before.imageId !== p.imageId || before.emoji !== p.emoji);
+        if (before) lookSoFar.set(p.lineId, { name, imageId: p.imageId, emoji: p.emoji });
+        row.prize = ln(p.lineId);
+        if (renamed) row.text = `Prize renamed: “${before.name}” → “${name}”${newPicture ? ', picture changed' : ''}`;
+        else if (newPicture) row.text = `Picture of ${name} changed`;
+        else row.text = `Prize ${name} edited (no change)`;
+        break;
+      }
       case 'prize_removed':
         row.prize = ln(p.lineId);
         row.text = `Prize removed: ${row.prize}`;
